@@ -7,6 +7,12 @@ import { ExerciseModal } from '../components/ExerciseModal';
 import { AddExerciseModal } from '../components/AddExerciseModal';
 import { getOverloadSuggestion } from '../utils/overload';
 import { dayLabel } from '../utils/dayLabel';
+const GROUP_ORDER = ['Legs', 'Chest', 'Back', 'Shoulders', 'Arms', 'Core'];
+const groupRank = (group: string) => {
+  const i = GROUP_ORDER.indexOf(group);
+  return i === -1 ? GROUP_ORDER.length : i;
+};
+
 export function Exercises() {
   const { state, setActiveUser } = useGym();
   const [searchQuery, setSearchQuery] = useState('');
@@ -48,6 +54,14 @@ export function Exercises() {
       const matchesDay = activeDayFilter === null || (ex.days && ex.days.includes(activeDayFilter));
       return matchesSearch && matchesFilter && matchesDay;
     });
+
+    // In a day view keep the alternatives for each muscle together (the day is a
+    // pool to rotate through or pick from by free machine), most overdue first
+    if (activeDayFilter !== null) {
+      return [...filtered].sort((a, b) =>
+        groupRank(a.muscleGroup) - groupRank(b.muscleGroup) ||
+        sessionsMissed(b.id) - sessionsMissed(a.id));
+    }
 
     // In All Days view sort by staleness descending (most overdue first)
     if (activeDayFilter === null && activeFilter === 'All' && !searchQuery) {
