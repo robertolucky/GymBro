@@ -16,6 +16,11 @@ export type Exercise = {
   muscleGroup: string;
   iconName: string;
   days: number[];
+  // Place in the day's plan (columns from supabase-routine.sql). Standard
+  // exercises sharing a slot are alternatives; optional ones are extras.
+  slot?: string | null;
+  optional?: boolean;
+  position?: number | null;
 };
 export type Log = {
   id: string;
@@ -51,6 +56,8 @@ type GymState = {
   maxes: MaxTest[];
   // false until supabase-maxes.sql has been run (the table doesn't exist yet)
   maxesAvailable: boolean;
+  // true once supabase-routine.sql added slot/optional/position to exercises
+  routineEditable: boolean;
   units: 'kg' | 'lbs';
   routineDays: number;
 };
@@ -77,6 +84,7 @@ const emptyState: GymState = {
   biometricLogs: [],
   maxes: [],
   maxesAvailable: false,
+  routineEditable: false,
   units: 'kg',
   routineDays: 3
 };
@@ -100,6 +108,9 @@ const mapExercise = (r: any): Exercise => ({
   muscleGroup: r.muscle_group,
   iconName: r.icon_name,
   days: r.days ?? [],
+  slot: r.slot ?? null,
+  optional: Boolean(r.optional),
+  position: r.position ?? null,
 });
 const mapLog = (r: any): Log => ({
   id: r.id,
@@ -154,6 +165,7 @@ export const GymProvider: React.FC<{
         biometricLogs: (bioRes.data ?? []).map(mapBiometricLog),
         maxes: (maxesRes.data ?? []).map(mapMax),
         maxesAvailable: !maxesRes.error,
+        routineEditable: (exercisesRes.data ?? []).some((r) => 'optional' in r),
         activeUserId: settingsRes.data?.active_user_id ?? '',
         units: settingsRes.data?.units ?? 'kg',
         routineDays: settingsRes.data?.routine_days ?? 3,
@@ -260,6 +272,9 @@ export const GymProvider: React.FC<{
     if (data.name !== undefined) mapped.name = data.name;
     if (data.muscleGroup !== undefined) mapped.muscle_group = data.muscleGroup;
     if (data.days !== undefined) mapped.days = data.days;
+    if (data.slot !== undefined) mapped.slot = data.slot;
+    if (data.optional !== undefined) mapped.optional = data.optional;
+    if (data.position !== undefined) mapped.position = data.position;
     await supabase.from('exercises').update(mapped).eq('id', id);
   };
 

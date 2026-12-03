@@ -49,7 +49,7 @@ export function AddExerciseModal({ isOpen, onClose }: AddExerciseModalProps) {
             opacity: 0
           }}
           onClick={onClose}
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50" />
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[55]" />
         
           <motion.div
           initial={{
@@ -66,7 +66,7 @@ export function AddExerciseModal({ isOpen, onClose }: AddExerciseModalProps) {
             damping: 25,
             stiffness: 200
           }}
-          className="fixed bottom-0 left-0 right-0 z-50 flex justify-center pb-safe">
+          className="fixed bottom-0 left-0 right-0 z-[55] flex justify-center pb-safe max-h-[92vh] overflow-y-auto">
           
             <div className="w-full max-w-md bg-zinc-900 border-t border-zinc-800 rounded-t-3xl p-6 shadow-2xl">
               <div className="flex justify-between items-center mb-6">

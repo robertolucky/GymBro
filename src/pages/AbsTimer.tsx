@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Play, Pause, RotateCcw, ChevronUp, ChevronDown } from 'lucide-react';
 import { useKeepAwake } from '../utils/useKeepAwake';
+import { useCelebration } from '../components/Celebration';
 
 type Phase = 'idle' | 'rest' | 'exercise' | 'done';
 type Segment = { phase: 'rest' | 'exercise'; rep: number; start: number; end: number };
@@ -140,6 +141,10 @@ export function AbsTimer() {
   // Keep the screen on while the timer runs (a locked phone freezes the page)
   useKeepAwake(running);
 
+  const { celebrate } = useCelebration();
+  const celebrateRef = useRef(celebrate);
+  celebrateRef.current = celebrate;
+
   const totalDuration = phase === 'rest' ? restDuration : exerciseDuration;
   const progress = totalDuration > 0 ? (timeLeft / totalDuration) : 0;
 
@@ -157,7 +162,14 @@ export function AbsTimer() {
     if (elapsed >= total) {
       runStartedAt.current = null;
       segmentIndexRef.current = schedule.length;
-      if (elapsed - total < ON_TIME_S) playBell('done');
+      if (elapsed - total < ON_TIME_S) {
+        playBell('done');
+        celebrateRef.current({
+          kind: 'abs',
+          rounds: schedule.length / 2,
+          minutes: Math.round(total / 60),
+        });
+      }
       setPhase('done');
       setTimeLeft(0);
       setRunning(false);

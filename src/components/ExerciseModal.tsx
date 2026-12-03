@@ -4,6 +4,7 @@ import { X, Users, Trash2, TrendingUp } from 'lucide-react';
 import { useGym, Exercise } from '../context/GymContext';
 import { getOverloadSuggestion } from '../utils/overload';
 import { dayLabel } from '../utils/dayLabel';
+import { buildDayPlan, placeExercise, slotNames } from '../utils/routine';
 type ExerciseModalProps = {
   exercise: Exercise | null;
   onClose: () => void;
@@ -20,16 +21,43 @@ export function ExerciseModal({ exercise, onClose }: ExerciseModalProps) {
   // animation, so a second tap must not save the same set again.
   const submittedRef = useRef(false);
 
-  useEffect(() => { setConfirmDelete(false); setEditingDays(false); }, [exercise]);
+  const [addingSlot, setAddingSlot] = useState(false);
+  const [newSlot, setNewSlot] = useState('');
+
+  useEffect(() => {
+    setConfirmDelete(false); setEditingDays(false); setAddingSlot(false); setNewSlot('');
+  }, [exercise]);
+
+  // The prop is a snapshot taken when the sheet opened; edits show up in state
+  const live = exercise ? state.exercises.find((e) => e.id === exercise.id) ?? exercise : null;
+  const planDay = live?.days?.[0];
 
   const toggleDay = (day: number) => {
-    if (!exercise) return;
-    const current = exercise.days ?? [];
+    if (!live) return;
+    const current = live.days ?? [];
     const next = current.includes(day)
       ? current.filter((d) => d !== day)
       : [...current, day].sort();
-    updateExercise(exercise.id, { days: next });
+    updateExercise(live.id, { days: next });
   };
+
+  // Standard step (in `slot`) or optional extra, in the plan of its day
+  const setPlacement = (optional: boolean, slot: string | null) => {
+    if (!live || !planDay) return;
+    updateExercise(live.id, placeExercise(live, planDay, state.exercises, { optional, slot }));
+  };
+  const sameName = (a?: string | null, b?: string | null) =>
+    (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+
+  const planSummary = (() => {
+    if (!live || !planDay) return null;
+    const slot = buildDayPlan(planDay, state.exercises, state.routineEditable).slots
+      .find((s) => s.exercises.some((e) => e.id === live.id));
+    if (!slot) return 'Not in the plan';
+    if (slot.mode === 'any') return `Optional on Day ${dayLabel(planDay)}`;
+    const others = slot.exercises.filter((e) => e.id !== live.id).map((e) => e.name);
+    return `Step “${slot.label}”${others.length ? ` · or ${others.join(', ')}` : ''}`;
+  })();
 
   // Pre-fill with the last logged values whenever a new exercise is opened
   useEffect(() => {
@@ -94,7 +122,7 @@ export function ExerciseModal({ exercise, onClose }: ExerciseModalProps) {
             opacity: 0
           }}
           onClick={onClose}
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50" />
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[55]" />
         
           <motion.div
           initial={{
@@ -111,7 +139,7 @@ export function ExerciseModal({ exercise, onClose }: ExerciseModalProps) {
             damping: 25,
             stiffness: 200
           }}
-          className="fixed bottom-0 left-0 right-0 z-50 flex justify-center pb-safe">
+          className="fixed bottom-0 left-0 right-0 z-[55] flex justify-center pb-safe max-h-[92vh] overflow-y-auto">
           
             <div className="w-full max-w-md bg-zinc-900 border-t border-zinc-800 rounded-t-3xl p-6 shadow-2xl">
               <div className="flex justify-between items-center mb-5">
@@ -208,7 +236,7 @@ export function ExerciseModal({ exercise, onClose }: ExerciseModalProps) {
                 </div>
                 <div className="flex gap-2">
                   {Array.from({ length: state.routineDays }, (_, i) => i + 1).map((day) => {
-                    const active = exercise.days?.includes(day);
+                    const active = live?.days?.includes(day);
                     return (
                       <button
                         key={day}
@@ -221,6 +249,79 @@ export function ExerciseModal({ exercise, onClose }: ExerciseModalProps) {
                     );
                   })}
                 </div>
+
+                {live && planDay && !editingDays && planSummary && (
+                  <p className="text-xs text-zinc-500 mt-2">{planSummary}</p>
+                )}
+                {live && planDay && editingDays && !state.routineEditable && (
+                  <p className="text-[11px] text-zinc-500 mt-3">
+                    To set slots and optional exercises here, run supabase-routine.sql in Supabase once.
+                  </p>
+                )}
+                {live && planDay && editingDays && state.routineEditable && (
+                  <div className="mt-4 space-y-3">
+                    <div>
+                      <span className="block text-xs font-medium text-zinc-500 uppercase tracking-wider mb-2">In the plan</span>
+                      <div className="inline-flex bg-zinc-800 rounded-lg p-1">
+                        <button
+                          type="button"
+                          onClick={() => live.optional && setPlacement(false, live.slot ?? null)}
+                          className={`px-3 py-1 text-sm font-bold rounded-md transition-colors ${!live.optional ? 'bg-lime-400 text-zinc-950' : 'text-zinc-400 hover:text-white'}`}>
+                          Standard
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => !live.optional && setPlacement(true, null)}
+                          className={`px-3 py-1 text-sm font-bold rounded-md transition-colors ${live.optional ? 'bg-lime-400 text-zinc-950' : 'text-zinc-400 hover:text-white'}`}>
+                          Optional
+                        </button>
+                      </div>
+                    </div>
+                    {!live.optional && (
+                      <div>
+                        <span className="block text-xs font-medium text-zinc-500 uppercase tracking-wider">Slot</span>
+                        <p className="text-[11px] text-zinc-500 mb-2">Exercises in the same slot replace each other.</p>
+                        <div className="flex flex-wrap gap-2">
+                          {slotNames(planDay, state.exercises).map((name) => (
+                            <button
+                              key={name}
+                              type="button"
+                              onClick={() => !sameName(live.slot, name) && setPlacement(false, name)}
+                              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${sameName(live.slot, name) ? 'bg-lime-400 text-zinc-950' : 'bg-zinc-800 text-zinc-400 hover:text-white'}`}>
+                              {name}
+                            </button>
+                          ))}
+                          {addingSlot ? (
+                            <form
+                              className="flex gap-1"
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                if (!newSlot.trim()) return;
+                                setPlacement(false, newSlot.trim());
+                                setAddingSlot(false);
+                                setNewSlot('');
+                              }}>
+                              <input
+                                autoFocus
+                                value={newSlot}
+                                onChange={(e) => setNewSlot(e.target.value)}
+                                placeholder="Slot name"
+                                className="w-32 bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none focus:border-lime-400" />
+                              <button type="submit" className="px-3 py-1.5 rounded-lg text-sm font-bold bg-lime-400 text-zinc-950">Add</button>
+                            </form>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setAddingSlot(true)}
+                              className="px-3 py-1.5 rounded-lg text-sm font-medium border border-dashed border-zinc-600 text-zinc-400 hover:text-white">
+                              + New slot
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-4">

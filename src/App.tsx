@@ -7,6 +7,8 @@ import { Stats } from './pages/Stats';
 import { Settings } from './pages/Settings';
 import { AbsTimer } from './pages/AbsTimer';
 import { Maxes } from './pages/Maxes';
+import { CelebrationProvider } from './components/Celebration';
+import { AchievementWatcher } from './components/AchievementWatcher';
 function AnimatedRoutes() {
   const location = useLocation();
   return (
@@ -24,12 +26,15 @@ function AnimatedRoutes() {
 export function App() {
   return (
     <GymProvider>
+      <CelebrationProvider>
+      <AchievementWatcher />
       <BrowserRouter>
         <div className="min-h-screen bg-zinc-950 text-zinc-50 font-sans selection:bg-lime-400/30">
           <AnimatedRoutes />
           <BottomNav />
         </div>
       </BrowserRouter>
+      </CelebrationProvider>
     </GymProvider>);
 
 }
