@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { Dumbbell, BarChart3, Settings, Timer } from 'lucide-react';
+import { Dumbbell, BarChart3, Settings, Timer, Trophy } from 'lucide-react';
 import { motion } from 'framer-motion';
 export function BottomNav() {
   const navItems = [
@@ -12,6 +12,11 @@ export function BottomNav() {
     path: '/stats',
     icon: BarChart3,
     label: 'Stats'
+  },
+  {
+    path: '/max',
+    icon: Trophy,
+    label: 'Max'
   },
   {
     path: '/abs',

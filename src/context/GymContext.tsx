@@ -34,12 +34,23 @@ export type BiometricLog = {
   muscleMass: number;
   date: string;
 };
+export type MaxTest = {
+  id: string;
+  userId: string;
+  lift: string;
+  weight: number;
+  reps: number;
+  date: string;
+};
 type GymState = {
   users: User[];
   activeUserId: string;
   exercises: Exercise[];
   logs: Log[];
   biometricLogs: BiometricLog[];
+  maxes: MaxTest[];
+  // false until supabase-maxes.sql has been run (the table doesn't exist yet)
+  maxesAvailable: boolean;
   units: 'kg' | 'lbs';
   routineDays: number;
 };
@@ -55,6 +66,8 @@ type GymContextType = {
   updateExercise: (id: string, data: Partial<Omit<Exercise, 'id'>>) => void;
   deleteExercise: (id: string) => void;
   setRoutineDays: (days: number) => void;
+  addMax: (test: Omit<MaxTest, 'id' | 'date'>) => Promise<boolean>;
+  deleteMax: (id: string) => void;
 };
 const emptyState: GymState = {
   users: [],
@@ -62,6 +75,8 @@ const emptyState: GymState = {
   exercises: [],
   logs: [],
   biometricLogs: [],
+  maxes: [],
+  maxesAvailable: false,
   units: 'kg',
   routineDays: 3
 };
@@ -103,6 +118,14 @@ const mapBiometricLog = (r: any): BiometricLog => ({
   muscleMass: Number(r.muscle_mass ?? 0),
   date: r.date,
 });
+const mapMax = (r: any): MaxTest => ({
+  id: r.id,
+  userId: r.user_id,
+  lift: r.lift,
+  weight: Number(r.weight),
+  reps: Number(r.reps),
+  date: r.date,
+});
 
 export const GymProvider: React.FC<{
   children: ReactNode;
@@ -114,13 +137,14 @@ export const GymProvider: React.FC<{
   // ---- Fetch everything from Supabase on mount ----
   useEffect(() => {
     async function fetchAll() {
-      const [usersRes, exercisesRes, logsRes, bioRes, settingsRes] =
+      const [usersRes, exercisesRes, logsRes, bioRes, settingsRes, maxesRes] =
         await Promise.all([
           supabase.from('users').select('*'),
           supabase.from('exercises').select('*'),
           supabase.from('logs').select('*').order('date', { ascending: true }),
           supabase.from('biometric_logs').select('*').order('date', { ascending: true }),
           supabase.from('settings').select('*').single(),
+          supabase.from('maxes').select('*').order('date', { ascending: true }),
         ]);
 
       setState({
@@ -128,6 +152,8 @@ export const GymProvider: React.FC<{
         exercises: (exercisesRes.data ?? []).map(mapExercise),
         logs: (logsRes.data ?? []).map(mapLog),
         biometricLogs: (bioRes.data ?? []).map(mapBiometricLog),
+        maxes: (maxesRes.data ?? []).map(mapMax),
+        maxesAvailable: !maxesRes.error,
         activeUserId: settingsRes.data?.active_user_id ?? '',
         units: settingsRes.data?.units ?? 'kg',
         routineDays: settingsRes.data?.routine_days ?? 3,
@@ -272,6 +298,22 @@ export const GymProvider: React.FC<{
     }
   };
 
+  const addMax = async (test: Omit<MaxTest, 'id' | 'date'>): Promise<boolean> => {
+    const { data, error } = await supabase
+      .from('maxes')
+      .insert({ user_id: test.userId, lift: test.lift, weight: test.weight, reps: test.reps })
+      .select()
+      .single();
+    if (error || !data) return false;
+    setState((prev) => ({ ...prev, maxes: [...prev.maxes, mapMax(data)] }));
+    return true;
+  };
+
+  const deleteMax = async (id: string) => {
+    setState((prev) => ({ ...prev, maxes: prev.maxes.filter((m) => m.id !== id) }));
+    await supabase.from('maxes').delete().eq('id', id);
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-zinc-950">
@@ -292,7 +334,9 @@ export const GymProvider: React.FC<{
         addExercise,
         updateExercise,
         deleteExercise,
-        setRoutineDays
+        setRoutineDays,
+        addMax,
+        deleteMax
       }}>
       
       {children}
