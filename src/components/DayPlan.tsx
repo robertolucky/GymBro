@@ -38,11 +38,11 @@ export function DayPlan({ day, getSessionsMissed, onSelect }: DayPlanProps) {
       <p className="text-xs text-zinc-500 px-1">
         Do one exercise from each numbered slot, in order. Exercises in the same slot replace each other.
       </p>
-      {plan.slots.map((slot) => {
+      {plan.slots.map((slot, i) => {
         const label = slot.mode === 'one' ? String(++number) : '+';
         return (
           <SlotSection
-            key={slot.label}
+            key={`${i}-${slot.label}`}
             badge={label}
             slot={slot}
             doneToday={doneToday}

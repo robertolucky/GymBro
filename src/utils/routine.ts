@@ -14,10 +14,11 @@ export type SlotDef = { label: string; mode: SlotMode; exercises: string[] };
 
 export const ROUTINE: Record<number, SlotDef[]> = {
   1: [
-    { label: 'Quads', mode: 'one', exercises: ['Squat', 'Leg Press'] },
+    { label: 'Legs', mode: 'one', exercises: ['Squat', 'Leg Press'] },
     { label: 'Chest press', mode: 'one', exercises: ['Bench barbell press', 'Dumbbell Press', 'Wide chest press'] },
     { label: 'Row', mode: 'one', exercises: ['Cable Row'] },
     { label: 'Shoulder press', mode: 'one', exercises: ['Overhead Press'] },
+    { label: 'Quads', mode: 'one', exercises: ['Leg Extension'] },
     { label: 'Hamstrings', mode: 'one', exercises: ['Leg Curl'] },
     { label: 'Rear delts', mode: 'one', exercises: ['Face Pull'] },
     { label: 'Biceps', mode: 'one', exercises: ['Bicep Curls'] },
@@ -26,10 +27,11 @@ export const ROUTINE: Record<number, SlotDef[]> = {
     { label: 'Hinge', mode: 'one', exercises: ['Deadlift', 'Romanian Deadlift'] },
     { label: 'Upper chest', mode: 'one', exercises: ['Incline Dumbbell Press', 'Chest Fly'] },
     { label: 'Vertical pull', mode: 'one', exercises: ['Lat Pulldown', 'Pull-ups'] },
-    { label: 'Quads', mode: 'one', exercises: ['Leg Extension'] },
+    { label: 'Traps', mode: 'one', exercises: ['Shrug'] },
     { label: 'Side delts', mode: 'one', exercises: ['Lateral Raises'] },
+    { label: 'Front delts', mode: 'one', exercises: ['Front Raises'] },
     { label: 'Triceps', mode: 'one', exercises: ['Triceps Machine', 'French Press', 'Triceps Cable'] },
-    { label: 'Extras', mode: 'any', exercises: ['Glute Machine', 'Leg close', 'Leg open'] },
+    { label: 'Extras', mode: 'any', exercises: ['Leg close', 'Leg open', 'Glute Machine'] },
   ],
 };
 
