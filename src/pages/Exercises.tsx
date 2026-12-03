@@ -5,14 +5,9 @@ import { useGym, Exercise } from '../context/GymContext';
 import { ExerciseCard } from '../components/ExerciseCard';
 import { ExerciseModal } from '../components/ExerciseModal';
 import { AddExerciseModal } from '../components/AddExerciseModal';
+import { DayPlan } from '../components/DayPlan';
 import { getOverloadSuggestion } from '../utils/overload';
 import { dayLabel } from '../utils/dayLabel';
-const GROUP_ORDER = ['Legs', 'Chest', 'Back', 'Shoulders', 'Arms', 'Core'];
-const groupRank = (group: string) => {
-  const i = GROUP_ORDER.indexOf(group);
-  return i === -1 ? GROUP_ORDER.length : i;
-};
-
 export function Exercises() {
   const { state, setActiveUser } = useGym();
   const [searchQuery, setSearchQuery] = useState('');
@@ -54,14 +49,6 @@ export function Exercises() {
       const matchesDay = activeDayFilter === null || (ex.days && ex.days.includes(activeDayFilter));
       return matchesSearch && matchesFilter && matchesDay;
     });
-
-    // In a day view keep the alternatives for each muscle together (the day is a
-    // pool to rotate through or pick from by free machine), most overdue first
-    if (activeDayFilter !== null) {
-      return [...filtered].sort((a, b) =>
-        groupRank(a.muscleGroup) - groupRank(b.muscleGroup) ||
-        sessionsMissed(b.id) - sessionsMissed(a.id));
-    }
 
     // In All Days view sort by staleness descending (most overdue first)
     if (activeDayFilter === null && activeFilter === 'All' && !searchQuery) {
@@ -184,6 +171,14 @@ export function Exercises() {
         )}
       </div>
 
+      {/* A day on its own is shown as its plan: numbered slots of alternatives */}
+      {activeDayFilter !== null && activeFilter === 'All' && !searchQuery ? (
+        <DayPlan
+          day={activeDayFilter}
+          getSessionsMissed={getSessionsMissed}
+          onSelect={setSelectedExercise} />
+      ) : (
+      <>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
         {filteredExercises.map((exercise) => {
           const suggestion = getOverloadSuggestion(exercise.id, state.activeUserId, state.logs, state.units);
@@ -203,6 +198,8 @@ export function Exercises() {
           <p className="text-zinc-500">No exercises found.</p>
         </div>
       }
+      </>
+      )}
 
       <ExerciseModal
         exercise={selectedExercise}

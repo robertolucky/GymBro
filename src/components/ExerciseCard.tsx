@@ -10,16 +10,35 @@ type ExerciseCardProps = {
   suggestion: OverloadSuggestion | null;
   onClick: () => void;
 };
-export function ExerciseCard({ exercise, sessionsMissed, suggestion, onClick }: ExerciseCardProps) {
-  const { state } = useGym();
-
-  // Gauge: 0 sessions missed = full green, 3+ = full red
+// Freshness gauge, 4 segments: 0 sessions missed = full green, 3+ = full red
+export function FreshnessGauge({ sessionsMissed }: { sessionsMissed: number }) {
   const MAX_SESSIONS = 3;
   const fill = Math.max(0, 1 - sessionsMissed / MAX_SESSIONS); // 1.0 → 0.0
   const gaugeColor =
     fill > 0.66 ? '#a3e635' :   // lime
     fill > 0.33 ? '#fb923c' :   // orange
     '#f87171';                   // red (includes never done)
+  return (
+    <div className="flex gap-0.5">
+      {Array.from({ length: MAX_SESSIONS + 1 }).map((_, i) => (
+        <div
+          key={i}
+          className="w-3 h-1.5 rounded-full"
+          style={{
+            backgroundColor:
+              i < (MAX_SESSIONS + 1) - sessionsMissed
+                ? gaugeColor
+                : '#3f3f46',
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function ExerciseCard({ exercise, sessionsMissed, suggestion, onClick }: ExerciseCardProps) {
+  const { state } = useGym();
+
   // Get latest log for each user
   const getLatestLog = (userId: string) => {
     const userLogs = state.logs.
@@ -46,21 +65,7 @@ export function ExerciseCard({ exercise, sessionsMissed, suggestion, onClick }: 
           <span className="text-[10px] font-bold uppercase tracking-wider bg-zinc-800 text-zinc-400 px-2 py-1 rounded-md">
             {exercise.muscleGroup}
           </span>
-          {/* Freshness gauge: 4 segments */}
-          <div className="flex gap-0.5">
-            {Array.from({ length: MAX_SESSIONS + 1 }).map((_, i) => (
-              <div
-                key={i}
-                className="w-3 h-1.5 rounded-full"
-                style={{
-                  backgroundColor:
-                    i < (MAX_SESSIONS + 1) - sessionsMissed
-                      ? gaugeColor
-                      : '#3f3f46',
-                }}
-              />
-            ))}
-          </div>
+          <FreshnessGauge sessionsMissed={sessionsMissed} />
         </div>
       </div>
 
