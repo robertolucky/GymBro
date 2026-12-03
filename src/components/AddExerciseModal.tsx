@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { useGym } from '../context/GymContext';
+import { dayLabel } from '../utils/dayLabel';
 type AddExerciseModalProps = {
   isOpen: boolean;
   onClose: () => void;
@@ -129,7 +130,7 @@ export function AddExerciseModal({ isOpen, onClose }: AddExerciseModalProps) {
                     onClick={() => toggleDay(day)}
                     className={`w-11 h-11 rounded-xl text-sm font-bold transition-colors ${selectedDays.includes(day) ? 'bg-lime-400 text-zinc-950' : 'bg-zinc-800 text-zinc-400 hover:text-white'}`}>
                     
-                        D{day}
+                        {dayLabel(day)}
                       </button>
                   )}
                   </div>

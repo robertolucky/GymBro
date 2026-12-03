@@ -62,7 +62,10 @@ alter table logs enable row level security;
 alter table biometric_logs enable row level security;
 alter table settings enable row level security;
 
--- Allow anonymous access with the anon key (remove once you add auth)
+-- Allow anonymous access with the anon key (remove once you add auth).
+-- These policies let anyone with the link wipe everything: after setting up,
+-- run supabase-protect-data.sql, which replaces them with per-action policies
+-- and refuses bulk deletes/updates.
 create policy "Allow all for anon" on users for all using (true) with check (true);
 create policy "Allow all for anon" on exercises for all using (true) with check (true);
 create policy "Allow all for anon" on logs for all using (true) with check (true);

@@ -6,6 +6,7 @@ import { ExerciseCard } from '../components/ExerciseCard';
 import { ExerciseModal } from '../components/ExerciseModal';
 import { AddExerciseModal } from '../components/AddExerciseModal';
 import { getOverloadSuggestion } from '../utils/overload';
+import { dayLabel } from '../utils/dayLabel';
 export function Exercises() {
   const { state, setActiveUser } = useGym();
   const [searchQuery, setSearchQuery] = useState('');
@@ -141,7 +142,7 @@ export function Exercises() {
           }
           className={`px-4 py-2 rounded-xl text-sm font-bold transition-colors ${activeDayFilter === day ? 'bg-white text-zinc-950' : 'bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-white'}`}>
           
-            Day {day}
+            Day {dayLabel(day)}
           </button>
         )}
       </div>

@@ -1,12 +1,43 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Play, Pause, RotateCcw, ChevronUp, ChevronDown } from 'lucide-react';
+import { useKeepAwake } from '../utils/useKeepAwake';
 
 type Phase = 'idle' | 'rest' | 'exercise' | 'done';
+type Segment = { phase: 'rest' | 'exercise'; rep: number; start: number; end: number };
+
+// A bell is only rung if its boundary was crossed this recently (seconds). After the
+// page was suspended the timer jumps to the right spot silently instead of replaying
+// every missed bell at once.
+const ON_TIME_S = 1.5;
+
+// One AudioContext for the whole session: creating one per bell piles up contexts,
+// and on iOS a context only plays once it has been resumed from a tap.
+let audioCtx: AudioContext | null = null;
+function getAudioContext(): AudioContext {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') void audioCtx.resume();
+  return audioCtx;
+}
+
+// rest(1), exercise(1), rest(2), exercise(2) ... as offsets in seconds from Start
+function buildSchedule(reps: number, rest: number, work: number): Segment[] {
+  const segments: Segment[] = [];
+  let t = 0;
+  for (let rep = 1; rep <= reps; rep++) {
+    segments.push({ phase: 'rest', rep, start: t, end: t + rest });
+    t += rest;
+    segments.push({ phase: 'exercise', rep, start: t, end: t + work });
+    t += work;
+  }
+  return segments;
+}
 
 // Synthesises a boxing ring bell strike using inharmonic sine partials
 function playBell(type: 'rest' | 'exercise' | 'tick' | 'done') {
-  const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+  const ctx = getAudioContext();
 
   // Core bell strike: inharmonic partials give the metallic "clang" quality
   const strike = (startTime: number, vol = 1.0) => {
@@ -98,7 +129,16 @@ export function AbsTimer() {
   const [timeLeft, setTimeLeft] = useState(0);
   const [running, setRunning] = useState(false);
 
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // The countdown is computed from the clock, not by counting interval ticks, so a
+  // throttled or briefly suspended page can't slow it down or stop it.
+  const scheduleRef = useRef<Segment[]>([]);
+  const elapsedBeforeRunMs = useRef(0); // time run before the last pause
+  const runStartedAt = useRef<number | null>(null); // Date.now() at start/resume, null when not running
+  const segmentIndexRef = useRef(-1);
+  const secondsLeftRef = useRef(-1);
+
+  // Keep the screen on while the timer runs (a locked phone freezes the page)
+  useKeepAwake(running);
 
   const totalDuration = phase === 'rest' ? restDuration : exerciseDuration;
   const progress = totalDuration > 0 ? (timeLeft / totalDuration) : 0;
@@ -108,72 +148,91 @@ export function AbsTimer() {
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - progress);
 
-  const startNextPhase = useCallback((rep: number, nextPhase: 'rest' | 'exercise') => {
-    setCurrentRep(rep);
-    setPhase(nextPhase);
-    setTimeLeft(nextPhase === 'rest' ? restDuration : exerciseDuration);
-    setRunning(true);
-  }, [restDuration]);
+  const update = useCallback(() => {
+    if (runStartedAt.current === null) return;
+    const schedule = scheduleRef.current;
+    const elapsed = (elapsedBeforeRunMs.current + Date.now() - runStartedAt.current) / 1000;
+    const total = schedule[schedule.length - 1].end;
+
+    if (elapsed >= total) {
+      runStartedAt.current = null;
+      segmentIndexRef.current = schedule.length;
+      if (elapsed - total < ON_TIME_S) playBell('done');
+      setPhase('done');
+      setTimeLeft(0);
+      setRunning(false);
+      return;
+    }
+
+    const index = schedule.findIndex((seg) => elapsed < seg.end);
+    const segment = schedule[index];
+    if (index !== segmentIndexRef.current) {
+      segmentIndexRef.current = index;
+      if (elapsed - segment.start < ON_TIME_S) playBell(segment.phase);
+      setPhase(segment.phase);
+      setCurrentRep(segment.rep);
+    }
+
+    const left = Math.ceil(segment.end - elapsed);
+    if (left !== secondsLeftRef.current) {
+      secondsLeftRef.current = left;
+      setTimeLeft(left);
+      // Countdown tick for the last 3 seconds of each phase
+      if (left <= 3) playBell('tick');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!running) return;
+    update();
+    const id = setInterval(update, 200);
+    // Catch up at once when the page comes back to the foreground
+    const onVisible = () => { if (document.visibilityState === 'visible') update(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [running, update]);
 
   const start = () => {
-    setCurrentRep(0);
-    startNextPhase(1, 'rest');
+    getAudioContext(); // unlock audio inside the tap (iOS)
+    scheduleRef.current = buildSchedule(totalReps, restDuration, exerciseDuration);
+    elapsedBeforeRunMs.current = 0;
+    runStartedAt.current = Date.now();
+    // The first rest starts silently: the Start tap is the cue
+    segmentIndexRef.current = 0;
+    secondsLeftRef.current = restDuration;
+    setPhase('rest');
+    setCurrentRep(1);
+    setTimeLeft(restDuration);
+    setRunning(true);
+  };
+
+  const pause = () => {
+    if (runStartedAt.current !== null) {
+      elapsedBeforeRunMs.current += Date.now() - runStartedAt.current;
+      runStartedAt.current = null;
+    }
+    setRunning(false);
+  };
+
+  const resume = () => {
+    getAudioContext();
+    runStartedAt.current = Date.now();
+    setRunning(true);
   };
 
   const reset = () => {
-    if (intervalRef.current) clearInterval(intervalRef.current);
+    runStartedAt.current = null;
+    elapsedBeforeRunMs.current = 0;
+    segmentIndexRef.current = -1;
+    secondsLeftRef.current = -1;
     setPhase('idle');
     setCurrentRep(0);
     setTimeLeft(0);
     setRunning(false);
   };
-
-  // Tick
-  useEffect(() => {
-    if (!running) {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-      return;
-    }
-    intervalRef.current = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(intervalRef.current!);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
-  }, [running, phase]);
-
-  // Countdown tick for last 3 seconds of each phase
-  useEffect(() => {
-    if (running && (phase === 'exercise' || phase === 'rest') && timeLeft > 0 && timeLeft <= 3) {
-      playBell('tick');
-    }
-  }, [timeLeft, running, phase]);
-
-  // Phase transitions on timeLeft reaching 0
-  useEffect(() => {
-    if (!running || timeLeft !== 0) return;
-
-    if (phase === 'rest') {
-      playBell('exercise');
-      setPhase('exercise');
-      setTimeLeft(exerciseDuration);
-    } else if (phase === 'exercise') {
-      if (currentRep >= totalReps) {
-        playBell('done');
-        setPhase('done');
-        setRunning(false);
-      } else {
-        playBell('rest');
-        setPhase('rest');
-        setCurrentRep((r) => r + 1);
-        setTimeLeft(restDuration);
-      }
-    }
-  }, [timeLeft, running, phase, currentRep, totalReps, restDuration]);
 
   const phaseColor = phase === 'exercise' ? '#a3e635' : phase === 'rest' ? '#60a5fa' : '#71717a';
   const phaseLabel = phase === 'exercise' ? 'EXERCISE' : phase === 'rest' ? 'REST' : phase === 'done' ? 'DONE!' : 'READY';
@@ -287,7 +346,7 @@ export function AbsTimer() {
           </button>
         ) : (
           <button
-            onClick={() => setRunning((r) => !r)}
+            onClick={running ? pause : resume}
             className="flex-1 flex items-center justify-center gap-2 bg-zinc-800 hover:bg-zinc-700 text-white font-black py-4 rounded-2xl text-lg transition-colors active:scale-[0.98]">
             {running ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6" />}
             {running ? 'Pause' : 'Resume'}

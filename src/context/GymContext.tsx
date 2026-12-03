@@ -1,4 +1,4 @@
-import React, { useEffect, useState, createContext, useContext, ReactNode } from 'react';
+import React, { useEffect, useRef, useState, createContext, useContext, ReactNode } from 'react';
 import { supabase } from '../supabaseClient';
 
 export type User = {
@@ -51,7 +51,6 @@ type GymContextType = {
   deleteLog: (id: string) => void;
   addBiometricLog: (log: Omit<BiometricLog, 'id' | 'date'>) => void;
   setUnits: (units: 'kg' | 'lbs') => void;
-  resetData: () => void;
   addExercise: (exercise: Omit<Exercise, 'id'>) => void;
   updateExercise: (id: string, data: Partial<Omit<Exercise, 'id'>>) => void;
   deleteExercise: (id: string) => void;
@@ -68,6 +67,9 @@ const emptyState: GymState = {
 };
 
 const GymContext = createContext<GymContextType | undefined>(undefined);
+
+// Identical sets saved closer together than this are treated as a double-tap.
+const DUPLICATE_WINDOW_MS = 3000;
 
 // Helper to map Supabase snake_case rows to our camelCase types
 const mapUser = (r: any): User => ({
@@ -107,6 +109,7 @@ export const GymProvider: React.FC<{
 }> = ({ children }) => {
   const [state, setState] = useState<GymState>(emptyState);
   const [loading, setLoading] = useState(true);
+  const recentLogKeys = useRef(new Map<string, number>());
 
   // ---- Fetch everything from Supabase on mount ----
   useEffect(() => {
@@ -155,6 +158,14 @@ export const GymProvider: React.FC<{
   };
 
   const addLog = async (log: Omit<Log, 'id' | 'date'>) => {
+    // Drop an identical set for the same person/exercise saved moments ago
+    // (double-tap on "Save Set" used to create duplicate rows).
+    const key = `${log.userId}|${log.exerciseId}|${log.weight}|${log.reps}|${log.sets}`;
+    const now = Date.now();
+    const last = recentLogKeys.current.get(key);
+    if (last !== undefined && now - last < DUPLICATE_WINDOW_MS) return;
+    recentLogKeys.current.set(key, now);
+
     const { data, error } = await supabase
       .from('logs')
       .insert({
@@ -195,15 +206,6 @@ export const GymProvider: React.FC<{
     await supabase.from('settings').update({ units }).eq('id', 1);
   };
 
-  const resetData = async () => {
-    // Delete all logs, keep users & exercises
-    await Promise.all([
-      supabase.from('logs').delete().neq('id', ''),
-      supabase.from('biometric_logs').delete().neq('id', ''),
-    ]);
-    setState((prev) => ({ ...prev, logs: [], biometricLogs: [] }));
-  };
-
   const addExercise = async (exercise: Omit<Exercise, 'id'>) => {
     const { data, error } = await supabase
       .from('exercises')
@@ -241,7 +243,8 @@ export const GymProvider: React.FC<{
       exercises: prev.exercises.filter((ex) => ex.id !== id),
       logs: prev.logs.filter((l) => l.exerciseId !== id),
     }));
-    await supabase.from('logs').delete().eq('exercise_id', id);
+    // The exercise's logs go with it through the logs.exercise_id foreign key
+    // (on delete cascade); the database refuses bulk deletes sent directly.
     await supabase.from('exercises').delete().eq('id', id);
   };
 
@@ -286,7 +289,6 @@ export const GymProvider: React.FC<{
         deleteLog,
         addBiometricLog,
         setUnits,
-        resetData,
         addExercise,
         updateExercise,
         deleteExercise,

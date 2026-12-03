@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Moon, Scale, Trash2, Info, ChevronRight, Calendar } from 'lucide-react';
+import { Moon, Scale, Info, Calendar } from 'lucide-react';
 import { useGym } from '../context/GymContext';
 const colorOptions = [
 'bg-lime-400',
@@ -11,8 +10,7 @@ const colorOptions = [
 'bg-emerald-400'];
 
 export function Settings() {
-  const { state, updateUser, setUnits, resetData, setRoutineDays } = useGym();
-  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const { state, updateUser, setUnits, setRoutineDays } = useGym();
   const handleNameChange = (id: string, name: string) => {
     updateUser(id, {
       name
@@ -143,50 +141,6 @@ export function Settings() {
               <div className="absolute right-1 top-1 w-4 h-4 bg-zinc-900 rounded-full" />
             </div>
           </div>
-        </div>
-      </section>
-
-      <section className="mb-8">
-        <h2 className="text-sm font-bold text-zinc-500 uppercase tracking-wider mb-4 px-2">
-          Data
-        </h2>
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
-          {showResetConfirm ?
-          <div className="p-4">
-              <p className="text-white text-sm mb-4">
-                Are you sure? This will delete all logged workouts and
-                biometrics.
-              </p>
-              <div className="flex gap-3">
-                <button
-                onClick={() => setShowResetConfirm(false)}
-                className="flex-1 bg-zinc-800 text-white py-2 rounded-xl font-medium">
-                
-                  Cancel
-                </button>
-                <button
-                onClick={() => {
-                  resetData();
-                  setShowResetConfirm(false);
-                }}
-                className="flex-1 bg-red-500 text-white py-2 rounded-xl font-medium">
-                
-                  Yes, Reset
-                </button>
-              </div>
-            </div> :
-
-          <button
-            onClick={() => setShowResetConfirm(true)}
-            className="w-full p-4 flex items-center justify-between text-red-400 hover:bg-zinc-800/50 transition-colors">
-            
-              <div className="flex items-center gap-3">
-                <Trash2 className="w-5 h-5" />
-                <span className="font-medium">Reset All Data</span>
-              </div>
-              <ChevronRight className="w-5 h-5 opacity-50" />
-            </button>
-          }
         </div>
       </section>
 

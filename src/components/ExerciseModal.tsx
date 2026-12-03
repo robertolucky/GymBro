@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Users, Trash2, TrendingUp } from 'lucide-react';
 import { useGym, Exercise } from '../context/GymContext';
 import { getOverloadSuggestion } from '../utils/overload';
+import { dayLabel } from '../utils/dayLabel';
 type ExerciseModalProps = {
   exercise: Exercise | null;
   onClose: () => void;
@@ -15,6 +16,9 @@ export function ExerciseModal({ exercise, onClose }: ExerciseModalProps) {
   const [reps, setReps] = useState('');
   const [sets, setSets] = useState('3');
   const [logTarget, setLogTarget] = useState<'both' | string>('both');
+  // Set on the first submit; the closing sheet stays tappable during its exit
+  // animation, so a second tap must not save the same set again.
+  const submittedRef = useRef(false);
 
   useEffect(() => { setConfirmDelete(false); setEditingDays(false); }, [exercise]);
 
@@ -30,6 +34,7 @@ export function ExerciseModal({ exercise, onClose }: ExerciseModalProps) {
   // Pre-fill with the last logged values whenever a new exercise is opened
   useEffect(() => {
     if (!exercise) return;
+    submittedRef.current = false;
     const userId = logTarget === 'both' ? state.activeUserId : logTarget;
     const lastLog = state.logs
       .filter((l) => l.exerciseId === exercise.id && l.userId === userId)
@@ -40,7 +45,8 @@ export function ExerciseModal({ exercise, onClose }: ExerciseModalProps) {
   }, [exercise]);
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!exercise || !weight || !reps) return;
+    if (!exercise || !weight || !reps || submittedRef.current) return;
+    submittedRef.current = true;
     const w = parseFloat(weight);
     const r = parseInt(reps, 10);
     const s = parseInt(sets, 10);
@@ -210,7 +216,7 @@ export function ExerciseModal({ exercise, onClose }: ExerciseModalProps) {
                         disabled={!editingDays}
                         onClick={() => toggleDay(day)}
                         className={`px-3 py-1.5 rounded-lg text-sm font-bold transition-colors ${active ? 'bg-lime-400 text-zinc-950' : 'bg-zinc-800 text-zinc-500'} ${editingDays ? 'cursor-pointer' : 'cursor-default'}`}>
-                        D{day}
+                        {dayLabel(day)}
                       </button>
                     );
                   })}

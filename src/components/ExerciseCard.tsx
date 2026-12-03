@@ -2,6 +2,7 @@ import { Dumbbell, TrendingUp } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Exercise, useGym } from '../context/GymContext';
 import { OverloadSuggestion } from '../utils/overload';
+import { dayLabel } from '../utils/dayLabel';
 
 type ExerciseCardProps = {
   exercise: Exercise;
@@ -70,7 +71,7 @@ export function ExerciseCard({ exercise, sessionsMissed, suggestion, onClick }: 
           key={day}
           className="text-[10px] font-bold text-lime-400/70 bg-lime-400/10 px-1.5 py-0.5 rounded">
           
-              D{day}
+              {dayLabel(day)}
             </span>
         )}
         </div>
